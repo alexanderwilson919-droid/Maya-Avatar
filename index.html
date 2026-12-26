@@ -11,7 +11,7 @@ body{margin:0 auto;max-width:480px;padding:16px;background:var(--bg);color:var(-
 svg{width:200px}
 #log{text-align:left}
 #log p{background:var(--card);padding:10px 14px;border-radius:12px}
-button,input{font:inherit;padding:12px;border-radius:12px;border:1px solid var(--acc);width:100%;box-sizing:border-box;margin:4px 0}
+button,input,select{font:inherit;padding:12px;border-radius:12px;border:1px solid var(--acc);width:100%;box-sizing:border-box;margin:4px 0}
 button{background:var(--acc);color:var(--bg)}
 </style>
 </head>
@@ -24,6 +24,8 @@ button{background:var(--acc);color:var(--bg)}
 </svg>
 <h2>Talk with Maya</h2>
 <input id="key" type="password" placeholder="Anthropic API key">
+<select id="voice" aria-label="Voice"></select>
+<button id="test">Test voice</button>
 <button id="talk">Tap and speak</button>
 <p id="status"></p>
 <div id="log"></div>
@@ -39,9 +41,22 @@ function add(who, text){
   $('log').prepend(p);
 }
 function mouth(open){ $('mouth').setAttribute('ry', open); }
+function loadVoices(){
+  const list = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en'));
+  let saved = '';
+  try{ saved = localStorage.getItem('voice') || ''; }catch(e){}
+  $('voice').replaceChildren(...list.map(v => new Option(v.name + ' (' + v.lang + ')', v.voiceURI)));
+  if(list.some(v => v.voiceURI === saved)) $('voice').value = saved;
+}
+speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+$('voice').onchange = () => { try{ localStorage.setItem('voice', $('voice').value); }catch(e){} };
+$('test').onclick = () => { speechSynthesis.cancel(); speak("Hi, I'm Maya. How was your day?"); };
 function speak(text){
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-US'; u.rate = 0.95;
+  const voice = speechSynthesis.getVoices().find(v => v.voiceURI === $('voice').value);
+  if(voice){ u.voice = voice; u.lang = voice.lang; }
   u.onstart = () => timer = setInterval(() => mouth(1 + Math.random()*7), 120);
   u.onend = u.onerror = () => { clearInterval(timer); mouth(2); };
   speechSynthesis.speak(u);
